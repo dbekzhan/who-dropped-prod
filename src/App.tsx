@@ -161,6 +161,11 @@ function Landing({ closed, left, onJoined, toast, openCase }: { closed: boolean;
       <div className="flex flex-col justify-center gap-6 p-6 md:p-12 max-w-xl">
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight">Who Dropped Prod?</h1>
         <p className="text-muted text-lg">Prod is dead. Six facts. Five suspects. One accusation.</p>
+        <div className="space-y-3 text-[15px] leading-relaxed text-ink/90">
+          <p>Ppalli Labs, 14th floor, the night before Demo Day. Investors arrive at 09:00. At 03:12 your pager goes off: Prod, the production database, has stopped answering. Four years on the job, never missed a query.</p>
+          <p>You're the on-call engineer. Question five suspects, some of them human. In each of six stages you can ask three of six questions, then lock in one fact about the night. Wrong guesses cost points; the first in the room to crack a stage gets a bonus.</p>
+          <p>When you're sure, make one accusation. It stays sealed until the case closes, then everyone learns who dropped Prod.</p>
+        </div>
         {closed ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="px-3 py-1 rounded-full border border-amber text-amber font-mono text-sm">Cold case</span>
