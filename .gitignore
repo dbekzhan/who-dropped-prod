@@ -1,2 +1,5 @@
 Who Dropped Prod — Game Script and Build Spec.pdf
 .DS_Store
+node_modules
+dist
+.env*

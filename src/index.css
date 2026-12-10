@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #10162e;
+  --color-panel: #18203f;
+  --color-ink: #eef1f8;
+  --color-muted: #a9b2cc;
+  --color-ok: #8fd19e;
+  --color-bad: #ff6a5c;
+  --color-amber: #e8b84a;
+  --color-blue: #7fb2ff;
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body { background: var(--color-night); color: var(--color-ink); font-family: var(--font-sans); }
+
+@keyframes shake { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+.shake { animation: shake 0.3s 2; }
