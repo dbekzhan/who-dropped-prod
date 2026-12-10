@@ -47,3 +47,6 @@ export type Archive = {
 }[]
 
 export const portrait = (key: string) => `/portraits/${key}.webp`
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const nameOf = (st: State, key: string) => st.suspects.find(s => s.key === key)?.name ?? cap(key)

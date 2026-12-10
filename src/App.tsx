@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { rpc, supabase, SOON, portrait, type State } from './lib'
+import { rpc, supabase, portrait, type Board, type State } from './lib'
+import Interrogation, { Accuse, Progress } from './Game'
+import BoardView from './Board'
+import CaseFile from './CaseFile'
 
 type Toast = { id: number; text: string; bad?: boolean }
 
@@ -38,6 +41,60 @@ export default function App() {
   const closesAt = st?.closes_at ? Date.parse(st.closes_at) : null
   const closed = !!st && (st.closed || (closesAt !== null && serverNow >= closesAt))
 
+  const [board, setBoard] = useState<Board | null>(null)
+  const [showBoard, setShowBoard] = useState(() => window.innerWidth >= 1024)
+  const [accusing, setAccusing] = useState(false)
+  const [view, setView] = useState<'main' | 'case'>('main')
+  const [curtain, setCurtain] = useState(false)
+  const [live, setLive] = useState(false)
+  const loadBoard = useCallback(() => rpc<Board>('leaderboard').then(setBoard).catch(() => {}), [])
+
+  // Realtime pings -> refetch, at most once per 2 s.
+  const last = useRef(0)
+  const pending = useRef<number | null>(null)
+  const bump = useCallback(() => {
+    if (pending.current) return
+    const wait = Math.max(0, last.current + 2000 - Date.now())
+    pending.current = window.setTimeout(() => { pending.current = null; last.current = Date.now(); loadBoard(); refresh() }, wait)
+  }, [loadBoard, refresh])
+
+  const ready = !!st
+  useEffect(() => {
+    if (!ready) return
+    loadBoard()
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    let dead = false
+    ;(async () => {
+      await supabase.realtime.setAuth()
+      if (dead) return
+      ch = supabase.channel('case', { config: { private: true } })
+        .on('broadcast', { event: '*' }, ({ payload }) => {
+          const p = payload as { nickname: string; kind: string; stage: number | null }
+          toast(p.kind === 'solve' ? `${p.nickname} cracked stage ${p.stage}` : `${p.nickname} made an accusation`)
+          bump()
+        })
+        .subscribe(status => setLive(status === 'SUBSCRIBED'))
+    })().catch(() => setLive(false))
+    return () => { dead = true; if (ch) supabase.removeChannel(ch) }
+  }, [ready, loadBoard, bump, toast])
+  useEffect(() => {
+    if (!ready || live) return
+    const t = setInterval(loadBoard, 5000)
+    return () => clearInterval(t)
+  }, [ready, live, loadBoard])
+
+  // Countdown hits zero on an open page: curtain, then the case file.
+  const wasOpen = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    if (closed && wasOpen.current) {
+      setAccusing(false)
+      setCurtain(true)
+      setTimeout(() => { setCurtain(false); setView('case'); refresh(); loadBoard() }, 2000)
+    }
+    wasOpen.current = !closed
+  }, [closed, ready, refresh, loadBoard])
+
   return (
     <>
       {!st ? (
@@ -47,10 +104,39 @@ export default function App() {
             <p className="text-muted">{err ?? 'Opening the case file…'}</p>
           </div>
         </div>
+      ) : curtain ? (
+        <div className="fixed inset-0 z-50 bg-black grid place-items-center text-3xl md:text-5xl font-extrabold">The case is closed.</div>
+      ) : view === 'case' ? (
+        <CaseFile board={board} onBack={() => setView('main')} toast={toast} />
       ) : !st.joined ? (
-        <Landing closed={closed} left={closesAt ? closesAt - serverNow : null} onJoined={apply} toast={toast} />
+        <Landing closed={closed} left={closesAt ? closesAt - serverNow : null} onJoined={apply} toast={toast} openCase={() => setView('case')} />
       ) : (
-        <div className="p-8">Joined as {st.nickname}. Score {st.score}.</div>
+        <div className={`min-h-screen md:h-screen flex flex-col ${showBoard ? 'lg:pr-80' : ''}`}>
+          <header className="flex items-center gap-3 px-4 py-2 border-b border-white/10 bg-night">
+            <h1 className="font-extrabold hidden sm:block">Who Dropped Prod?</h1>
+            <span className="font-mono text-sm text-muted truncate">{st.nickname} · {st.score} pts</span>
+            <span className="font-mono text-sm text-muted ml-auto">{closed ? 'cold case' : closesAt ? fmt(closesAt - serverNow) : ''}</span>
+            <button onClick={() => setShowBoard(b => !b)} className="text-sm px-3 py-1.5 rounded-lg border border-white/20">Board</button>
+            {st.accused
+              ? <span className="text-sm text-muted">Accused</span>
+              : <button onClick={() => setAccusing(true)} className="text-sm px-3 py-1.5 rounded-lg bg-bad text-night font-semibold">Accuse</button>}
+          </header>
+          {closed && (
+            <div className="bg-amber/15 text-amber text-sm px-4 py-2 flex gap-3">
+              <span>Case closed. You're playing a cold case, and scores are off.</span>
+              <button onClick={() => setView('case')} className="underline">Case file</button>
+            </div>
+          )}
+          <Progress st={st} />
+          <Interrogation key={st.stage} st={st} setSt={apply} toast={toast} />
+          {showBoard && (
+            <aside className="fixed inset-0 lg:inset-auto lg:top-0 lg:right-0 lg:bottom-0 lg:w-80 z-30 bg-panel border-l border-white/10 overflow-y-auto py-3">
+              <button onClick={() => setShowBoard(false)} className="float-right mr-3 text-muted text-sm">Close</button>
+              <BoardView board={board} />
+            </aside>
+          )}
+          {accusing && <Accuse st={st} setSt={apply} toast={toast} onClose={() => setAccusing(false)} />}
+        </div>
       )}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 items-center pointer-events-none">
         {toasts.map(t => (
@@ -61,7 +147,7 @@ export default function App() {
   )
 }
 
-function Landing({ closed, left, onJoined, toast }: { closed: boolean; left: number | null; onJoined: (s: State) => void; toast: (t: string, bad?: boolean) => void }) {
+function Landing({ closed, left, onJoined, toast, openCase }: { closed: boolean; left: number | null; onJoined: (s: State) => void; toast: (t: string, bad?: boolean) => void; openCase: () => void }) {
   const [nick, setNick] = useState('')
   const [busy, setBusy] = useState(false)
   async function join(e: React.FormEvent) {
@@ -76,7 +162,11 @@ function Landing({ closed, left, onJoined, toast }: { closed: boolean; left: num
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight">Who Dropped Prod?</h1>
         <p className="text-muted text-lg">Prod is dead. Six facts. Five suspects. One accusation.</p>
         {closed ? (
-          <span className="self-start px-3 py-1 rounded-full border border-amber text-amber font-mono text-sm">Cold case</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="px-3 py-1 rounded-full border border-amber text-amber font-mono text-sm">Cold case</span>
+            <button onClick={openCase} className="underline">Case file</button>
+            <button onClick={() => { openCase(); setTimeout(() => document.getElementById('board')?.scrollIntoView(), 300) }} className="underline">Final board</button>
+          </div>
         ) : left !== null && (
           <p className="font-mono text-muted">Case closes in <span className="text-ink text-xl">{fmt(left)}</span></p>
         )}
