@@ -6,7 +6,9 @@ A 5-minute murder mystery for developers. Prod, the production database, died th
 
 ![Who Dropped Prod? poster](docs/poster.png)
 
-Built in 90 minutes at Supabase Builder Day Seoul, 10 December 2026, where it placed 19th of 68 entries. The case closed at 21:00 KST; the game is still playable as a cold case, with scores off, every answer revealable and the full case file open.
+Built in 90 minutes at Supabase Builder Day Seoul, 10 December 2026, where it placed 19th of 68 entries with 7 votes ([see the leaderboard](https://supabase.com/builderday/city/seoul)). The case closed at 21:00 KST; the game is still playable as a cold case, with scores off, every answer revealable and the full case file open.
+
+![19th place on the Builder Day Seoul leaderboard](docs/builderday-ranking.png)
 
 ## How it works
 
