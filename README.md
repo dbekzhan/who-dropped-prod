@@ -10,13 +10,16 @@ Prod, the production database, is down, and the pager is going off. Somebody did
 
 ## Status
 
-Work in progress. The game is being built live at a hackathon. The character art was made before the event; everything else is built during it.
+The case closed at 21:00 KST on 10 December 2026. The game is still playable as a cold case: scores are off, every answer can be revealed, and the full case file and room statistics are open.
+
+Built live at Builder Day. The character art and the script were prepared before the event; the code, database and deploy were built during it.
 
 ## Repo contents
 
 - `assets/` — character portraits and background art (900×1200 WebP)
-
-No spoilers live here. Play the game to solve the case.
+- `src/` — the React app; it holds no game text, everything comes from the database
+- `supabase/migrations/` — the private tables and the ten public functions that hold every rule and score
+- `supabase/seed.sql` — **spoilers:** the full script, committed after the case closed
 
 ## Stack / run locally
 
